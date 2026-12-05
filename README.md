@@ -22,8 +22,7 @@ bundled SDK for health reporting and clean shutdown.
 **Good for:** hosting Discord bots (discord.py) on your own PC, keeping Telegram, Twitch or trading
 bots running 24/7, and supervising any long-running Python script or worker with auto-restart and logs.
 
-<!-- Placeholder: add a screenshot of the panel, e.g. docs/screenshot.png -->
-<!-- ![Inferni App Manager control panel](docs/screenshot.png) -->
+![Inferni App Manager control panel on Windows: three bots in the sidebar, live stats (PID, uptime, CPU, memory, restarts) and a live log with warnings highlighted](docs/screenshot.png)
 
 ---
 
