@@ -49,3 +49,9 @@ InferniAppManager.exe
 
 # Logs / local data
 *.log
+
+# Shared with Inferni MCP (manager/bridge.py)
+.panel_state.json
+.panel_state.json.tmp
+.requests/
+.responses/

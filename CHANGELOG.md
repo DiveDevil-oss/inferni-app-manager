@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (2026-12-05)
+
+Works with [Inferni MCP](https://github.com/DiveDevil-oss/inferni-mcp-server), so an AI assistant
+(Claude Desktop, Copilot, Gemini CLI, LM Studio…) can see your bots and, if you allow it, start,
+stop and restart them.
+
+- The panel writes its live state and recent events to `.panel_state.json` every couple of seconds
+- Other tools can ask the panel to start, stop or restart a bot by dropping a request file in
+  `.requests/`; the panel does the work and answers in `.responses/`. Requests older than a minute
+  are ignored, and only bots in `bots.json` can be controlled
+- These files are local and git-ignored
+
 ## 1.1.0 (2026-12-05)
 
 Renamed from Bot Suite to **Inferni App Manager**.

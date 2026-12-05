@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Tuple
 
 import customtkinter as ctk
 
+from manager.bridge import PanelBridge, app_snapshot
 from manager.envfile import invalid_lines, mask_env
 from manager.process_manager import (
     ENV_FILE,
@@ -79,6 +80,7 @@ class ControlPanel(ctk.CTk):
         self.minsize(1100, 720)
 
         self.pm = ProcessManager(project_root)
+        self.bridge = PanelBridge(project_root)  # lets Inferni MCP see and control the panel
         self.bots: Dict[str, BotSpec] = {}
         self.cards: Dict[str, BotCard] = {}
         self.selected: Optional[str] = None
@@ -100,7 +102,9 @@ class ControlPanel(ctk.CTk):
         self._bind_keys()
 
         self._load_registry()
-        for event in self.pm.tick():  # e.g. invalid bots.json entries
+        startup_events = self.pm.tick()  # e.g. invalid bots.json entries
+        self.bridge.record(startup_events)
+        for event in startup_events:
             self._notify(event.message, "error")
         adopted = self.pm.adopt_running()
         self._auto_start(skip=adopted)
@@ -923,12 +927,33 @@ class ControlPanel(ctk.CTk):
 
     def _poll(self) -> None:
         try:
-            for event in self.pm.tick():
+            events = self.pm.tick()
+            self.bridge.record(events)
+            for event in events:
                 self._handle_event(event)
+            self._handle_bridge_requests()
+            if self.bridge.due():
+                self.bridge.write_state(self._bridge_snapshot(), force=True)
             self._refresh_all()
         finally:
             if not self._quitting:
                 self.after(POLL_MS, self._poll)
+
+    # ---- requests from other programs (Inferni MCP), see manager/bridge.py ----
+    def _bridge_action(self, action: str, name: str) -> Tuple[bool, str]:
+        ok, msg = getattr(self.pm, action)(name)
+        self._notify(f"{name}: {msg} (requested by another program)", "ok" if ok else "error")
+        return ok, msg
+
+    def _handle_bridge_requests(self) -> None:
+        if self.bridge.handle_requests(self._bridge_action, self.bots):
+            self.bridge.write_state(self._bridge_snapshot(), force=True)
+
+    def _bridge_snapshot(self) -> Dict[str, dict]:
+        apps = {}
+        for name, spec in self.bots.items():
+            apps[name] = app_snapshot(name, spec, self.pm.status(name), self.pm.usage(name), self.pm.bot_dir(spec))
+        return apps
 
     def _drain_queue(self) -> None:
         """Handle requests from other threads (tray menu, webhook errors) and second launches."""
@@ -997,5 +1022,6 @@ class ControlPanel(ctk.CTk):
                 self._busy(self.pm.stop_all, True)
         self._quitting = True
         self._write_ui_settings()
+        self.bridge.write_state(self._bridge_snapshot(), closed=True)
         self.tray.stop()
         self.destroy()
