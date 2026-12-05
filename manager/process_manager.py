@@ -436,7 +436,7 @@ class ProcessManager:
             "BOT_SUITE_DIR": str(wdir),
             "BOT_SUITE_STOP_FILE": str(wdir / STOP_FILE),
         })
-        if self.sdk_dir.is_dir():  # lets bots `import bot_suite_sdk`
+        if self.sdk_dir.is_dir():  # lets bots `import inferni_sdk`
             env["PYTHONPATH"] = os.pathsep.join(p for p in (str(self.sdk_dir), env.get("PYTHONPATH", "")) if p)
         env.update(load_env_file(wdir / ENV_FILE))
         return env

@@ -825,7 +825,7 @@ class ControlPanel(ctk.CTk):
             mtime = p.stat().st_mtime
             raw = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            self.health.show(None, f"No {STATE_FILE} yet.\n\nBots using bot_suite_sdk write one automatically —\n"
+            self.health.show(None, f"No {STATE_FILE} yet.\n\nBots using inferni_sdk write one automatically —\n"
                                    "see README.md.")
             self.health_info.configure(text="")
             return
@@ -874,7 +874,7 @@ class ControlPanel(ctk.CTk):
             parts.append(f"{counts['problem']} need attention")
         text = "  ·  ".join(parts) if self.cards else "No bots yet"
         self.summary.configure(text=text)
-        self.tray.set_tooltip(f"Bot Suite — {text}")
+        self.tray.set_tooltip(f"Inferni App Manager — {text}")
 
     def _refresh_detail(self) -> None:
         name = self.selected
@@ -974,7 +974,7 @@ class ControlPanel(ctk.CTk):
             self._write_ui_settings()
             self.withdraw()
             if not self.ui_settings.get("tray_hint_shown"):
-                self.tray.notify("Bot Suite is still running", "Your bots are still supervised. "
+                self.tray.notify("Inferni App Manager is still running", "Your bots are still supervised. "
                                                                "Right-click the tray icon to quit.")
                 self.ui_settings["tray_hint_shown"] = True
                 self._write_ui_settings()

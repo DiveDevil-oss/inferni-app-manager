@@ -1,5 +1,5 @@
 @echo off
-rem Opens the Bot Suite control panel without a console window.
+rem Opens the Inferni App Manager control panel without a console window.
 rem Uses the project's .venv if it exists, otherwise pythonw from PATH.
 setlocal
 cd /d "%~dp0"

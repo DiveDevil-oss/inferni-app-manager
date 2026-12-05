@@ -17,7 +17,7 @@ except ImportError:  # pragma: no cover
 AVAILABLE = pystray is not None
 
 
-def make_icon_image(size: int = 64, color: str = "#ff6a00", text: str = "BS"):
+def make_icon_image(size: int = 64, color: str = "#ff6a00", text: str = "IN"):
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((2, 2, size - 2, size - 2), radius=size // 5, fill=color)
@@ -30,7 +30,7 @@ def make_icon_image(size: int = 64, color: str = "#ff6a00", text: str = "BS"):
 
 
 class Tray:
-    def __init__(self, title: str, badge: str = "BS", color: str = "#ff6a00") -> None:
+    def __init__(self, title: str, badge: str = "IN", color: str = "#ff6a00") -> None:
         self.actions: "queue.Queue[str]" = queue.Queue()
         self.icon: Optional["pystray.Icon"] = None
         if not AVAILABLE:
@@ -46,7 +46,7 @@ class Tray:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", send("quit")),
         )
-        self.icon = pystray.Icon("bot_suite", make_icon_image(color=color, text=badge), title, menu)
+        self.icon = pystray.Icon("inferni_app_manager", make_icon_image(color=color, text=badge), title, menu)
         self.icon.run_detached()
 
     def set_tooltip(self, text: str) -> None:

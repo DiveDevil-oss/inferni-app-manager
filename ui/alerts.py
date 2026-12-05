@@ -18,9 +18,9 @@ def valid_webhook(url: str) -> bool:
 
 
 def post_webhook(url: str, content: str, timeout: float = 8.0) -> Tuple[bool, str]:
-    body = json.dumps({"content": content[:1900], "username": "Bot Suite"}).encode("utf-8")
+    body = json.dumps({"content": content[:1900], "username": "Inferni App Manager"}).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="POST",
-                                 headers={"Content-Type": "application/json", "User-Agent": "BotSuite/1.0"})
+                                 headers={"Content-Type": "application/json", "User-Agent": "InferniAppManager/1.1"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return 200 <= resp.status < 300, f"HTTP {resp.status}"
@@ -45,7 +45,7 @@ class Alerter:
             return
         self._last[bot] = now
         if self.desktop_enabled:
-            self._desktop(f"Bot Suite · {bot}", message)
+            self._desktop(f"Inferni App Manager · {bot}", message)
         url = self.webhook_url.strip()
         if url and valid_webhook(url):
             threading.Thread(target=self._send, args=(url, f"⚠️ **{bot}**: {message}"), daemon=True).start()

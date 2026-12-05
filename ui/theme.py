@@ -12,11 +12,11 @@ import customtkinter as ctk
 
 Color = Tuple[str, str]
 
-# ---- Branding (placeholders: change these to re-brand the panel) ----
-BRAND_NAME = "BOT SUITE"          # big title in the sidebar
-BRAND_TAGLINE = "CONTROL PANEL"   # small line under the title
-BRAND_BADGE = "BS"                # 1-3 letters in the sidebar badge and tray icon
-APP_TITLE = "Bot Suite · Control Panel"  # window title and tray tooltip
+# ---- Branding (change these to re-brand the panel) ----
+BRAND_NAME = "INFERNI"            # big title in the sidebar
+BRAND_TAGLINE = "APP MANAGER"     # small line under the title
+BRAND_BADGE = "IN"                # 1-3 letters in the sidebar badge and tray icon
+APP_TITLE = "Inferni App Manager"  # window title and tray tooltip
 
 # ---- Palette ----
 ACCENT = "#ff6a00"

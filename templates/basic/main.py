@@ -3,14 +3,14 @@ import sys
 from pathlib import Path
 
 try:
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 except ImportError:  # running directly (not from the panel): find the SDK in the project
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk"))
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 
 
 def main() -> None:
-    with BotSuite() as bot:
+    with InferniApp() as bot:
         interval = float(bot.env("INTERVAL_SEC", "5"))
         bot.status(bot="running", jobs_done=0)
 

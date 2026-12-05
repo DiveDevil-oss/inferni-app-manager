@@ -1,16 +1,19 @@
-# Bot Suite
+# Inferni App Manager
 
-**Self-host and supervise your Discord bots and Python scripts on Windows from one desktop control panel.**
+**Self-host and supervise your apps, Discord bots and Python scripts on Windows from one desktop control panel.**
 
+[![Discord](https://img.shields.io/badge/Discord-Join%20Inferni-5865F2?logo=discord&logoColor=white)](https://discord.gg/WW8snzSW68)
+[![Website](https://img.shields.io/badge/website-infernicantavit.com-ff6a00)](https://infernicantavit.com)
 ![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Bot Suite is a free, open-source bot manager and process supervisor for Windows. Run several bots on
-one PC, then start, stop and restart them, watch their live logs, CPU and memory, and let it restart a bot
-automatically when it crashes or freezes. You get a desktop or Discord webhook alert when that happens,
-all from one window or the system tray. Think of it as a simple, GUI alternative to PM2, NSSM or
-a pile of console windows for hosting bots at home.
+Inferni App Manager is a free, open-source app manager and process supervisor for Windows, made by
+[Inferni](https://infernicantavit.com). Run several bots and apps on one PC, then start, stop and restart
+them, watch their live logs, CPU and memory, and let it restart one automatically when it crashes or
+freezes. You get a desktop or Discord webhook alert when that happens, all from one window or the
+system tray. Think of it as a simple, GUI alternative to PM2, NSSM or a pile of console windows for
+hosting bots at home.
 
 Bots can be anything runnable: Python scripts (with or without their own virtual environment),
 `.bat` / `.cmd` / `.ps1` scripts, or `.exe` files. Python bots can optionally use the small
@@ -20,7 +23,7 @@ bundled SDK for health reporting and clean shutdown.
 bots running 24/7, and supervising any long-running Python script or worker with auto-restart and logs.
 
 <!-- Placeholder: add a screenshot of the panel, e.g. docs/screenshot.png -->
-<!-- ![Bot Suite control panel](docs/screenshot.png) -->
+<!-- ![Inferni App Manager control panel](docs/screenshot.png) -->
 
 ---
 
@@ -41,6 +44,7 @@ bots running 24/7, and supervising any long-running Python script or worker with
 - [Project layout](#project-layout)
 - [Troubleshooting](#troubleshooting)
 - [Further documentation](#further-documentation)
+- [Community and support](#community-and-support)
 - [License](#license)
 
 ---
@@ -82,8 +86,8 @@ Keyboard shortcuts: `Ctrl+N` add bot · `Ctrl+F` filter log · `F5` reload `bots
 ## Installation
 
 ```powershell
-git clone https://github.com/DiveDevil-oss/bot_suite_-hosting.git
-cd bot_suite_-hosting
+git clone https://github.com/DiveDevil-oss/inferni-app-manager.git
+cd inferni-app-manager
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -100,7 +104,7 @@ python run_ui.py
 | `python run_ui.py` | Opens the panel |
 | `python run_ui.py --minimized` | Starts hidden in the tray (used by *Start with Windows*) |
 | `start_silent.cmd` | Double-click to open the panel with no console window (uses `.venv` if present). Tip: make a desktop shortcut to it and set *Run: Minimized* to hide even the brief launcher flash |
-| `BotSuite.exe` | The packaged app, see [Building a standalone `.exe`](#building-a-standalone-exe) |
+| `InferniAppManager.exe` | The packaged app, see [Building a standalone `.exe`](#building-a-standalone-exe) |
 
 On first run the panel creates `bots.json` from `bots.example.json`, which contains two demo bots
 (`demo_bot` and `demo_rag_bot`) so you can try it straight away. If the panel ever fails to open,
@@ -135,9 +139,9 @@ Bots don't need the SDK, but it adds health reporting, clean shutdown and watchd
 The panel puts `sdk/` on `PYTHONPATH`, so just import it:
 
 ```python
-from bot_suite_sdk import BotSuite
+from inferni_sdk import InferniApp
 
-with BotSuite() as bot:                          # status "starting" → "stopped" / "error" automatically
+with InferniApp() as bot:                          # status "starting" → "stopped" / "error" automatically
     token = bot.env("API_TOKEN", required=True)  # from the bot's .env; clear error if missing
     bot.status(bot="running")
     while bot.sleep(5):                          # returns False when you press Stop in the panel
@@ -148,7 +152,7 @@ with BotSuite() as bot:                          # status "starting" → "stoppe
 - **Stopping:** Stop asks the bot to shut down (a `.stop_request` file plus Ctrl+Break). Loops using
   `bot.sleep()` / `bot.should_stop` end cleanly; anything else gets a `KeyboardInterrupt`. Bots that
   ignore it are force-killed after 5 seconds.
-- **asyncio bots (discord.py):** use `BotSuite(interrupt_main=False)` and close your client in an
+- **asyncio bots (discord.py):** use `InferniApp(interrupt_main=False)` and close your client in an
   `@bot.on_stop` callback. See `templates/discord/main.py`.
 - **Watchdog:** if you turn it on for a bot, call `bot.status(...)` or `bot.heartbeat()` regularly,
   or use `bot.start_heartbeat()`.
@@ -211,13 +215,13 @@ The webhook URL is stored only in `.ui_settings.json`, which git ignores.
 
 ## Re-branding
 
-The panel ships with neutral placeholder branding. Change it in [`ui/theme.py`](ui/theme.py):
+The panel uses Inferni branding. Change it in [`ui/theme.py`](ui/theme.py):
 
 ```python
-BRAND_NAME = "BOT SUITE"                 # big title in the sidebar
-BRAND_TAGLINE = "CONTROL PANEL"          # small line under the title
-BRAND_BADGE = "BS"                       # 1-3 letters in the sidebar badge and tray icon
-APP_TITLE = "Bot Suite · Control Panel"  # window title and tray tooltip
+BRAND_NAME = "INFERNI"                   # big title in the sidebar
+BRAND_TAGLINE = "APP MANAGER"            # small line under the title
+BRAND_BADGE = "IN"                       # 1-3 letters in the sidebar badge and tray icon
+APP_TITLE = "Inferni App Manager"        # window title and tray tooltip
 ACCENT = "#ff6a00"                       # accent colour
 ```
 
@@ -228,7 +232,7 @@ pip install -r requirements-dev.txt
 .\build_exe.cmd
 ```
 
-This creates `BotSuite.exe` in the project folder with PyInstaller. Keep it next to
+This creates `InferniAppManager.exe` in the project folder with PyInstaller. Keep it next to
 `bots.example.json` / `bots.json`, `bots\`, `sdk\` and `templates\`; to move it, copy the whole folder.
 `.py` bots run with their own `.venv`, their Python setting, or Python from `PATH`.
 The `.exe` is ignored by git; attach it to a GitHub Release if you want to distribute it.
@@ -253,7 +257,7 @@ rotation, the watchdog and re-attaching. They take about 25 seconds.
 | `bots/` | Demo bots (and bots created from templates) |
 | `manager/process_manager.py` | Starts, stops and supervises bots |
 | `manager/envfile.py` | `.env` parsing and masking |
-| `sdk/bot_suite_sdk.py` | Helper module for your bots |
+| `sdk/inferni_sdk.py` | Helper module for your bots |
 | `templates/` | Bot templates used by *Add bot* |
 | `ui/control_panel.py` | Main window |
 | `ui/widgets.py`, `ui/dialogs.py` | Bot cards, status lights, Add bot and Preferences dialogs |
@@ -284,11 +288,16 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Further documentation
 
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): every `bots.json` field, `.env` syntax, panel preferences
-- [docs/SDK.md](docs/SDK.md): full `bot_suite_sdk` API reference and examples
+- [docs/SDK.md](docs/SDK.md): full `inferni_sdk` API reference and examples
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how starting, stopping, supervision and re-attaching work
 - [CONTRIBUTING.md](CONTRIBUTING.md): development setup and guidelines
 - [SECURITY.md](SECURITY.md): handling secrets and reporting vulnerabilities
 - [CHANGELOG.md](CHANGELOG.md)
+
+## Community and support
+
+Questions, ideas or bug reports? Join the [Inferni Discord](https://discord.gg/WW8snzSW68),
+visit [infernicantavit.com](https://infernicantavit.com), or open an issue on GitHub.
 
 ## License
 

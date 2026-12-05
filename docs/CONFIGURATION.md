@@ -1,6 +1,6 @@
 # Configuration
 
-Bot Suite is configured by three kinds of files, all in plain text:
+Inferni App Manager is configured by three kinds of files, all in plain text:
 
 | File | Where | Committed to git? | Purpose |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Rules:
 | `BOT_SUITE_NAME` | The bot's name from `bots.json` |
 | `BOT_SUITE_DIR` | Absolute path of the bot's folder |
 | `BOT_SUITE_STOP_FILE` | Absolute path of the `.stop_request` file the panel creates on Stop |
-| `PYTHONPATH` | The project's `sdk/` folder is prepended, so `import bot_suite_sdk` works |
+| `PYTHONPATH` | The project's `sdk/` folder is prepended, so `import inferni_sdk` works |
 | `PYTHONUNBUFFERED` | `1`, so output reaches the log immediately |
 | `PYTHONIOENCODING` | `utf-8` unless already set |
 
@@ -127,7 +127,7 @@ Written by the panel; you don't need to edit it. Shown here so you know what it 
 | `close_to_tray` | Closing the window hides it in the tray instead of quitting |
 | `tray_hint_shown` | Whether the "still running in the tray" hint has been shown |
 
-*Start with Windows* is not stored here: it is a value named `BotSuite` under
+*Start with Windows* is not stored here: it is a value named `InferniAppManager` under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, which needs no admin rights.
 
 ---

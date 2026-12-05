@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for your interest in improving Bot Suite.
+Thanks for your interest in improving Inferni App Manager.
 
 ## Development setup
 
 ```powershell
-git clone https://github.com/DiveDevil-oss/bot_suite_-hosting.git
-cd bot_suite_-hosting
+git clone https://github.com/DiveDevil-oss/inferni-app-manager.git
+cd inferni-app-manager
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt -r requirements-dev.txt

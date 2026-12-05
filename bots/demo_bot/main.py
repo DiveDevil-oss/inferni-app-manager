@@ -3,14 +3,14 @@ import sys
 from pathlib import Path
 
 try:
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 except ImportError:  # running directly (not from the panel): find the SDK in the project
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk"))
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 
 
 def main() -> None:
-    with BotSuite() as bot:
+    with InferniApp() as bot:
         bot.status(bot="running", discord="offline", rag="offline", llm="offline")
         tick = 0
         while bot.sleep(1.0):

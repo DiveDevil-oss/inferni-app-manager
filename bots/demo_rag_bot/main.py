@@ -5,14 +5,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 except ImportError:  # running directly (not from the panel): find the SDK in the project
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk"))
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 
 
 def main() -> None:
-    with BotSuite() as bot:
+    with InferniApp() as bot:
         bot.status(rag={"state": "loading"}, llm="loading")
         if not bot.sleep(4):  # pretend to load an index
             return

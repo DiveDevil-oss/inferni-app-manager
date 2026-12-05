@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "BotSuite"
+VALUE_NAME = "InferniAppManager"
+OLD_VALUE_NAMES = ("BotSuite",)  # set by versions before the rename
 SUPPORTED = os.name == "nt"
 
 
@@ -24,10 +25,15 @@ def is_enabled() -> bool:
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-            winreg.QueryValueEx(key, VALUE_NAME)
-            return True
+            for name in (VALUE_NAME, *OLD_VALUE_NAMES):
+                try:
+                    winreg.QueryValueEx(key, name)
+                    return True
+                except OSError:
+                    pass
     except OSError:
-        return False
+        pass
+    return False
 
 
 def set_enabled(enabled: bool, project_root: Path) -> None:
@@ -35,6 +41,11 @@ def set_enabled(enabled: bool, project_root: Path) -> None:
         raise OSError("Start with Windows is only available on Windows")
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        for name in OLD_VALUE_NAMES:  # never leave the old entry behind, or the panel would start twice
+            try:
+                winreg.DeleteValue(key, name)
+            except FileNotFoundError:
+                pass
         if enabled:
             winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, launch_command(project_root))
         else:

@@ -316,7 +316,7 @@ class PreferencesDialog(_Modal):
         self.msg.configure(text="Sending test message…", text_color=T.MUTED)
 
         def run() -> None:
-            ok, detail = post_webhook(url, "✅ Bot Suite test alert — webhook is working.")
+            ok, detail = post_webhook(url, "✅ Inferni App Manager test alert — webhook is working.")
             text, color = ("Test message sent. Check your channel.", T.GREEN) if ok else (f"Failed: {detail}", T.RED)
             self.after(0, lambda: self.msg.winfo_exists() and self.msg.configure(text=text, text_color=color))
 

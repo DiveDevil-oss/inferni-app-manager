@@ -42,6 +42,7 @@ status.json.tmp
 
 # Built app (build_exe.cmd)
 BotSuite.exe
+InferniAppManager.exe
 
 # Test cache
 .pytest_cache/

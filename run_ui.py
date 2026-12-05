@@ -1,4 +1,4 @@
-"""Start the Bot Suite control panel.
+"""Start the Inferni App Manager control panel.
 
     python run_ui.py              open the panel
     python run_ui.py --minimized  start hidden in the tray (used by "Start with Windows")
@@ -31,7 +31,7 @@ def _already_running() -> bool:
     import ctypes
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
-    name = "Local\\BotSuite_" + hashlib.sha1(str(ROOT).lower().encode()).hexdigest()[:16]
+    name = "Local\\InferniAppManager_" + hashlib.sha1(str(ROOT).lower().encode()).hexdigest()[:16]
     _mutex_handle = k32.CreateMutexW(None, False, name)
     ERROR_ALREADY_EXISTS = 183
     return ctypes.get_last_error() == ERROR_ALREADY_EXISTS
@@ -83,7 +83,7 @@ def main() -> None:
     try:
         import customtkinter  # noqa: F401
     except ImportError:
-        _show_error("Bot Suite", "customtkinter is not installed.\n\nRun:  pip install -r requirements.txt")
+        _show_error("Inferni App Manager", "customtkinter is not installed.\n\nRun:  pip install -r requirements.txt")
         sys.exit(1)
 
     _ensure_hidden_console()
@@ -109,5 +109,5 @@ if __name__ == "__main__":
             CRASH_LOG.write_text(tb, encoding="utf-8")
         except OSError:
             pass
-        _show_error("Bot Suite crashed", f"{tb[-1500:]}\n\nFull details saved to {CRASH_LOG.name}")
+        _show_error("Inferni App Manager crashed", f"{tb[-1500:]}\n\nFull details saved to {CRASH_LOG.name}")
         sys.exit(1)

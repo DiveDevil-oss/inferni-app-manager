@@ -16,14 +16,14 @@ import discord
 from discord import app_commands
 
 try:
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 except ImportError:  # running directly (not from the panel): find the SDK in the project
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk"))
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 
 # discord.py runs an asyncio loop, so don't interrupt the main thread on stop:
 # close the client from an on_stop callback instead (see below).
-suite = BotSuite(interrupt_main=False)
+suite = InferniApp(interrupt_main=False)
 
 
 class Bot(discord.Client):

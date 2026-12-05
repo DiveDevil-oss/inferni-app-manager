@@ -1,6 +1,6 @@
-# Bot SDK reference (`bot_suite_sdk`)
+# Bot SDK reference (`inferni_sdk`)
 
-`sdk/bot_suite_sdk.py` is a single-file, dependency-free helper for Python bots run by Bot Suite.
+`sdk/inferni_sdk.py` is a single-file, dependency-free helper for Python bots run by Inferni App Manager.
 It gives a bot:
 
 - a `status.json` the panel shows as status lights (and uses for the watchdog),
@@ -15,7 +15,7 @@ Using it is optional. Any program can be run by the panel; the SDK just makes it
 The panel prepends the project's `sdk/` folder to `PYTHONPATH`, so under the panel this works:
 
 ```python
-from bot_suite_sdk import BotSuite
+from inferni_sdk import InferniApp
 ```
 
 To also run the bot by hand from inside this project (`python bots/my_bot/main.py`), use the
@@ -26,18 +26,18 @@ import sys
 from pathlib import Path
 
 try:
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 except ImportError:  # running directly, not from the panel
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk"))
-    from bot_suite_sdk import BotSuite
+    from inferni_sdk import InferniApp
 ```
 
-For a bot that lives outside the project, copy `bot_suite_sdk.py` next to it.
+For a bot that lives outside the project, copy `inferni_sdk.py` next to it.
 
 ## Quick start
 
 ```python
-with BotSuite() as bot:
+with InferniApp() as bot:
     token = bot.env("API_TOKEN", required=True)
     bot.status(bot="running")
     while bot.sleep(5):
@@ -48,10 +48,10 @@ with BotSuite() as bot:
 Entering the `with` block writes `bot: "starting"` and starts watching for stop requests.
 Leaving it writes `bot: "stopped"` (clean exit or Stop) or `bot: "error"` with `last_error` (crash).
 
-## `BotSuite(...)`
+## `InferniApp(...)`
 
 ```python
-BotSuite(name=None, *, interrupt_main=True, status_file="status.json",
+InferniApp(name=None, *, interrupt_main=True, status_file="status.json",
          stop_poll_sec=0.5, log_level=logging.INFO)
 ```
 
@@ -151,7 +151,7 @@ Windows, so the SDK's file watcher matters there.
 ## asyncio / discord.py
 
 ```python
-suite = BotSuite(interrupt_main=False)
+suite = InferniApp(interrupt_main=False)
 
 class Bot(discord.Client):
     async def setup_hook(self):

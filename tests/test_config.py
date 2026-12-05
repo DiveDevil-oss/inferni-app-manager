@@ -113,9 +113,9 @@ def test_alerts_are_rate_limited_per_bot():
     a.alert("bot1", "crashed")
     a.alert("bot1", "crashed again")  # within a minute: suppressed
     a.alert("bot2", "crashed")
-    assert [t for t, _ in sent] == ["Bot Suite · bot1", "Bot Suite · bot2"]
+    assert [t for t, _ in sent] == ["Inferni App Manager · bot1", "Inferni App Manager · bot2"]
     a.alert("bot1", "gave up", urgent=True)  # urgent alerts skip the limit
-    assert sent[-1] == ("Bot Suite · bot1", "gave up")
+    assert sent[-1] == ("Inferni App Manager · bot1", "gave up")
     sent.pop()
     a.desktop_enabled = False
     a.alert("bot3", "x")

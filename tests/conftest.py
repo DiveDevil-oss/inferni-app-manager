@@ -59,8 +59,8 @@ def project(tmp_path):
 
 
 SDK_LOOP_BOT = """
-    from bot_suite_sdk import BotSuite
-    with BotSuite() as bot:
+    from inferni_sdk import InferniApp
+    with InferniApp() as bot:
         bot.status(bot="running")
         n = 0
         while bot.sleep(0.2):

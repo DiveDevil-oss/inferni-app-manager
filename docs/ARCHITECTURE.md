@@ -1,6 +1,6 @@
 # Architecture
 
-How Bot Suite starts, stops and supervises bots. Useful if you want to change the code or understand
+How Inferni App Manager starts, stops and supervises bots. Useful if you want to change the code or understand
 why something behaves the way it does.
 
 ## Components
@@ -17,7 +17,7 @@ run_ui.py ─────────► ui/control_panel.py (ControlPanel, Tk m
                          ├── ui/alerts.py (desktop + Discord webhook, background threads)
                          └── ui/autostart.py (HKCU Run key)
 
-bots/<name>/main.py ──► sdk/bot_suite_sdk.py (optional, inside each bot process)
+bots/<name>/main.py ──► sdk/inferni_sdk.py (optional, inside each bot process)
 ```
 
 Everything in `ProcessManager` runs on the Tk thread and never blocks for long. The panel calls
