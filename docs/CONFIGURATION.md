@@ -48,6 +48,7 @@ characters); each value describes how to run it.
 | `watchdog_sec` | int | `0` | If greater than 0, restart the bot when `status.json` hasn't been updated for this many seconds. `0` turns it off. |
 | `log_max_mb` | number | `5.0` | Rotate `bot.log` when it grows past this size. `0` never rotates. |
 | `log_backups` | int | `3` | How many rotated logs to keep (`bot.log.1` … `bot.log.N`). `0` truncates without keeping a copy. |
+| `update` | object | off | Git updates for this app. See [Git updates](#git-updates) below. |
 
 ### How each file type is run
 
@@ -67,6 +68,48 @@ Older versions used a single `path` relative to the project root:
 ```
 
 This still loads; it is converted to `working_dir` + `entry` the next time the panel saves the file.
+
+### Git updates
+
+If an app's folder is a `git clone`, the panel can update it for you. Turn it on per app:
+
+```json
+"my_dashboard": {
+  "working_dir": "D:/apps/my_dashboard",
+  "entry": "main.py",
+  "update": { "git": true, "branch": "main", "auto_check_min": 0 }
+}
+```
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `git` | bool | `false` | Show the **Update** button for this app. |
+| `branch` | string | `"main"` | Branch to follow. The clone must have this branch checked out. |
+| `remote` | string | `"origin"` | Remote to pull from. |
+| `auto_check_min` | int | `0` | Check for new commits every N minutes and show "update available". `0` = only when you press Update. |
+| `auto_pull` | bool | `false` | Also install updates by itself when a check finds some. |
+
+What **Update** does:
+
+1. `git fetch`, then shows how many new commits there are.
+2. If there are some, it asks first. Then it stops the app, runs `git pull --ff-only`, and starts
+   the app again if it was running.
+3. If `requirements.txt` changed, it runs `pip install -r requirements.txt` with the app's own
+   `.venv`. Never with the panel's Python. No `.venv`, or pip fails: the app is left stopped and
+   the panel tells you why.
+
+It refuses, and changes nothing, when:
+
+- tracked files have local changes (commit or undo them first)
+- the clone has commits the remote doesn't have (not a fast-forward)
+- HEAD is detached, or another branch is checked out
+- the update would add a file where an untracked or git-ignored file already sits
+
+It never resets, stashes or deletes anything. Git-ignored files such as `.env` or data folders
+stay as they are. Untracked files don't block an update. Git runs without a console window and
+never asks for a password: set up credentials (or use a public repo) first.
+
+Each update, refusal and "update available" is written to the event log.
 
 ### Invalid entries
 
@@ -126,6 +169,7 @@ Written by the panel; you don't need to edit it. Shown here so you know what it 
 | `webhook_url` | Discord webhook for alerts (**secret**; this file is git-ignored) |
 | `close_to_tray` | Closing the window hides it in the tray instead of quitting |
 | `tray_hint_shown` | Whether the "still running in the tray" hint has been shown |
+| `self_update_branch` | Branch **Update App Manager** follows (default `main`) |
 
 *Start with Windows* is not stored here: it is a value named `InferniAppManager` under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, which needs no admin rights.

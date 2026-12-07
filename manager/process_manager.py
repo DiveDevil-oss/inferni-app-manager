@@ -14,7 +14,7 @@ import signal
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -122,6 +122,30 @@ def _open_append_log(path: Path):
 
 # ---------------------------------------------------------------- data types
 @dataclass
+class UpdateConfig:
+    """Opt-in git updates for one app (the "update" block in bots.json)."""
+    git: bool = False          # the app's folder is a git clone the panel may update
+    branch: str = "main"       # branch to follow; the clone must have it checked out
+    remote: str = "origin"
+    auto_check_min: int = 0    # check for new commits every N minutes (0 = only when you press Update)
+    auto_pull: bool = False    # also install them automatically when a check finds some
+
+    def to_json(self) -> dict:
+        return {"git": self.git, "branch": self.branch, "remote": self.remote,
+                "auto_check_min": self.auto_check_min, "auto_pull": self.auto_pull}
+
+    @classmethod
+    def from_json(cls, cfg: object) -> "UpdateConfig":
+        if not isinstance(cfg, dict):
+            return cls()
+        return cls(git=bool(cfg.get("git", False)),
+                   branch=str(cfg.get("branch") or "main"),
+                   remote=str(cfg.get("remote") or "origin"),
+                   auto_check_min=max(0, int(cfg.get("auto_check_min", 0))),
+                   auto_pull=bool(cfg.get("auto_pull", False)))
+
+
+@dataclass
 class BotSpec:
     name: str
     working_dir: str
@@ -134,6 +158,7 @@ class BotSpec:
     watchdog_sec: int = 0     # restart if status.json isn't updated for this long (0 = off)
     log_max_mb: float = 5.0   # rotate bot.log when it grows past this (0 = never)
     log_backups: int = 3      # keep bot.log.1 … bot.log.N
+    update: UpdateConfig = field(default_factory=UpdateConfig)
 
     @property
     def entry_path(self) -> str:
@@ -151,6 +176,7 @@ class BotSpec:
             "watchdog_sec": self.watchdog_sec,
             "log_max_mb": self.log_max_mb,
             "log_backups": self.log_backups,
+            **({"update": self.update.to_json()} if self.update.git else {}),
         }
 
     @classmethod
@@ -182,6 +208,7 @@ class BotSpec:
             watchdog_sec=int(cfg.get("watchdog_sec", 0)),
             log_max_mb=float(cfg.get("log_max_mb", 5.0)),
             log_backups=int(cfg.get("log_backups", 3)),
+            update=UpdateConfig.from_json(cfg.get("update")),
         )
 
 
@@ -189,6 +216,7 @@ class BotSpec:
 class Event:
     bot: str
     kind: str     # started | stopped | exited | crashed | restarting | gave_up | stuck | killed | adopted | error
+                  # | update_available | updated
     message: str
 
     @property
@@ -281,6 +309,10 @@ class ProcessManager:
 
     def _emit(self, bot: str, kind: str, message: str) -> None:
         self._events.append(Event(bot, kind, message))
+
+    def emit(self, bot: str, kind: str, message: str) -> None:
+        """Report something from outside the manager (e.g. a git update); returned by the next tick()."""
+        self._emit(bot, kind, message)
 
     def resolve_python(self, spec: BotSpec) -> Tuple[List[str], str]:
         """(command prefix, human description) for running a .py bot."""

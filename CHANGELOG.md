@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+Update apps from git.
+
+- New per-app `"update"` block in `bots.json` (`git`, `branch`, `remote`, `auto_check_min`,
+  `auto_pull`)
+- **Update** button for those apps: `git fetch`, then stop, `git pull --ff-only`, reinstall
+  `requirements.txt` into the app's own `.venv` if it changed, and start again
+- Refuses, changing nothing, on local changes, a non-fast-forward, a detached HEAD, another branch,
+  or a new file that would overwrite an untracked or git-ignored one. Never resets or stashes
+- Optional periodic check shows "update available"; installs only if `auto_pull` is on
+- **Update App Manager** button updates the panel from its own git clone and restarts it; running
+  apps keep running
+- Git runs without a console window; each update is logged as an event
+
 ## 1.2.0 (2026-12-05)
 
 Works with [Inferni MCP](https://github.com/DiveDevil-oss/inferni-mcp-server), so an AI assistant

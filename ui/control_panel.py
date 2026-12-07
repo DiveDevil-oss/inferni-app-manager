@@ -6,6 +6,7 @@ import queue
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from tkinter import messagebox
@@ -14,6 +15,7 @@ from typing import Dict, List, Optional, Tuple
 import customtkinter as ctk
 
 from manager.bridge import PanelBridge, app_snapshot
+from manager import git_update
 from manager.envfile import invalid_lines, mask_env
 from manager.process_manager import (
     ENV_FILE,
@@ -23,6 +25,7 @@ from manager.process_manager import (
     BotSpec,
     Event,
     ProcessManager,
+    UpdateConfig,
 )
 from ui import autostart
 from ui import theme as T
@@ -89,6 +92,7 @@ class ControlPanel(ctk.CTk):
         self._env_shown = False
         self._quitting = False
         self._ui_queue: "queue.Queue[tuple]" = queue.Queue()
+        self._git: Dict[str, dict] = {}  # per app: busy, last_check, result, announced (see _git_state)
 
         # tray + alerts
         self.tray = Tray(APP_TITLE, badge=T.BRAND_BADGE, color=T.ACCENT)
@@ -170,6 +174,11 @@ class ControlPanel(ctk.CTk):
         ctk.CTkButton(actions, text="Preferences", height=32, fg_color=T.NEUTRAL_BTN, text_color=T.TEXT,
                       hover_color=T.NEUTRAL_BTN_HOVER, command=self._open_prefs).grid(
             row=2, column=0, columnspan=2, sticky="we", pady=(8, 0))
+        self.b_self_update = ctk.CTkButton(actions, text="⬆  Update App Manager", height=32,
+                                           fg_color=T.NEUTRAL_BTN, text_color=T.TEXT,
+                                           hover_color=T.NEUTRAL_BTN_HOVER, command=self._self_update)
+        if self._can_self_update():
+            self.b_self_update.grid(row=3, column=0, columnspan=2, sticky="we", pady=(8, 0))
 
         self.appearance = ctk.CTkSegmentedButton(
             side, values=["Dark", "Light", "System"], height=28, command=self._set_appearance,
@@ -221,7 +230,9 @@ class ControlPanel(ctk.CTk):
                                     hover_color="#b91c1c", font=T.font(13, "bold"), command=self._stop)
         self.b_folder = ctk.CTkButton(btns, text="Open folder", width=100, height=38, fg_color=T.NEUTRAL_BTN,
                                       hover_color=T.NEUTRAL_BTN_HOVER, text_color=T.TEXT, command=self._open_folder)
-        for i, b in enumerate((self.b_start, self.b_restart, self.b_stop, self.b_folder)):
+        self.b_update = ctk.CTkButton(btns, text="⬆  Update", width=110, height=38, fg_color=T.NEUTRAL_BTN,
+                                      hover_color=T.NEUTRAL_BTN_HOVER, text_color=T.TEXT, command=self._update)
+        for i, b in enumerate((self.b_start, self.b_restart, self.b_stop, self.b_update, self.b_folder)):
             b.grid(row=0, column=i, padx=(0 if i == 0 else 8, 0))
 
         stats = ctk.CTkFrame(self.detail, fg_color="transparent")
@@ -427,8 +438,13 @@ class ControlPanel(ctk.CTk):
         if state == "running":
             up = T.fmt_duration(time.time() - st["last_start_ts"])  # type: ignore[operator]
             return f"running · {up}" + ("  ·  re-attached" if st.get("adopted") else "")
-        return {"restarting": "restarting…", "stopping": "stopping…", "missing": "entry file missing",
+        text = {"restarting": "restarting…", "stopping": "stopping…", "missing": "entry file missing",
                 "crashed": f"crashed · exit {st.get('last_exit_code')}"}.get(state, "stopped")
+        g = self._git.get(name, {})
+        if g.get("busy") == "apply":
+            return "updating…"
+        res = g.get("result")
+        return text + ("  ·  update available" if res is not None and res.behind and res.ok else "")
 
     def _busy(self, func, *args):
         self.configure(cursor="watch")
@@ -539,6 +555,201 @@ class ControlPanel(ctk.CTk):
             ok, msg = self.pm.restart(self.selected)
             self._notify(f"{self.selected}: {msg}", "ok" if ok else "error")
             self._refresh_all()
+
+    # ---- git updates (manager/git_update.py does the git work on a worker thread) ----
+    def _git_state(self, name: str) -> dict:
+        return self._git.setdefault(name, {"busy": None, "last_check": 0.0, "result": None,
+                                           "announced": "", "manual": False})
+
+    def _in_background(self, func, *args) -> None:
+        threading.Thread(target=func, args=args, daemon=True).start()
+
+    def _start_check(self, name: str, manual: bool) -> None:
+        spec = self.bots[name]
+        g = self._git_state(name)
+        if g["busy"]:
+            return
+        g.update(busy="check", last_check=time.time(), manual=manual)
+        wdir = self.pm.bot_dir(spec)
+        cfg = spec.update
+
+        def work() -> None:
+            try:
+                res = git_update.check(wdir, cfg)
+            except Exception as e:  # never let a worker die silently
+                res = git_update.CheckResult(False, f"Update check failed: {e}")
+            self._ui_queue.put(("git_checked", name, res))
+        self._in_background(work)
+
+    def _update(self) -> None:
+        name = self.selected
+        if not name or not self.bots[name].update.git:
+            return
+        self._notify(f"{name}: checking for updates…")
+        self._start_check(name, manual=True)
+        self._refresh_all()
+
+    def _auto_check_updates(self) -> None:
+        now = time.time()
+        for name, spec in self.bots.items():
+            cfg = spec.update
+            if cfg.git and cfg.auto_check_min > 0:
+                g = self._git_state(name)
+                if not g["busy"] and now - g["last_check"] >= cfg.auto_check_min * 60:
+                    self._start_check(name, manual=False)
+
+    def _on_update_checked(self, name: str, res: "git_update.CheckResult") -> None:
+        if name not in self.bots:
+            return
+        g = self._git_state(name)
+        g.update(busy=None, result=res)
+        manual = g["manual"]
+        if not res.ok:
+            # Manual: always say why. Automatic: only once per remote commit, not every few minutes.
+            key = f"refused:{res.remote_head or res.message}"
+            if manual or g["announced"] != key:
+                g["announced"] = key
+                self.pm.emit(name, "error", f"{name}: update refused — {res.message}")
+            if manual:
+                messagebox.showwarning(f"Can't update {name}", res.message, parent=self)
+        elif not res.behind:
+            if manual:
+                self._notify(f"{name}: {res.message}", "ok")
+        elif manual:
+            if messagebox.askyesno(f"Update {name}?", f"{res.message}.\n\nThe app will stop, update and "
+                                   "start again if it was running.", parent=self):
+                self._start_apply(name, res)
+        else:
+            if g["announced"] != res.remote_head:
+                g["announced"] = res.remote_head
+                self.pm.emit(name, "update_available", f"{name}: {res.message}")
+            if self.bots[name].update.auto_pull:
+                self._start_apply(name, res)
+        self._refresh_all()
+
+    def _start_apply(self, name: str, res: "git_update.CheckResult") -> None:
+        spec = self.bots[name]
+        g = self._git_state(name)
+        if g["busy"]:
+            return
+        rt = self.pm.runtime[name]
+        was_running = rt.is_running()
+        g["busy"] = "apply"
+        if was_running:
+            self._notify(f"{name}: stopping for update…")
+            self._busy(self.pm.stop, name, True)
+        self._notify(f"{name}: updating…")
+        wdir, cfg, head = self.pm.bot_dir(spec), spec.update, res.head
+
+        def work() -> None:
+            try:
+                out = git_update.apply(wdir, cfg, expected_head=head)
+            except Exception as e:
+                out = git_update.ApplyResult(False, f"Update failed: {e}")
+            self._ui_queue.put(("git_applied", name, out, was_running))
+        self._in_background(work)
+        self._refresh_all()
+
+    def _on_update_applied(self, name: str, res: "git_update.ApplyResult", was_running: bool) -> None:
+        g = self._git_state(name)
+        g.update(busy=None, result=None, last_check=time.time())
+        if name not in self.bots:
+            return
+        ok, msg = git_update.finish(self.pm, name, res, was_running)
+        if not ok and g["manual"]:
+            messagebox.showwarning(f"Update of {name}", msg, parent=self)
+        self._refresh_all()
+
+    # ---- updating App Manager itself from its own git clone ----
+    SELF_NAME = "App Manager"
+
+    def _can_self_update(self) -> bool:
+        return not getattr(sys, "frozen", False) and (self.root_path / ".git").exists()
+
+    def _self_config(self) -> UpdateConfig:
+        return UpdateConfig(git=True, branch=str(self.ui_settings.get("self_update_branch") or "main"))
+
+    def _self_busy(self, busy: str) -> None:
+        self.b_self_update.configure(state="disabled" if busy else "normal",
+                                     text={"check": "Checking…", "apply": "Updating…"}.get(
+                                         busy, "⬆  Update App Manager"))
+
+    def _self_update(self) -> None:
+        self._self_busy("check")
+        self._notify("App Manager: checking for updates…")
+        root, cfg = self.root_path, self._self_config()
+
+        def work() -> None:
+            try:
+                res = git_update.check(root, cfg)
+            except Exception as e:
+                res = git_update.CheckResult(False, f"Update check failed: {e}")
+            self._ui_queue.put(("self_checked", res))
+        self._in_background(work)
+
+    def _on_self_checked(self, res: "git_update.CheckResult") -> None:
+        if not res.ok:
+            self._self_busy("")
+            self.pm.emit(self.SELF_NAME, "error", f"{self.SELF_NAME}: update refused — {res.message}")
+            messagebox.showwarning("Can't update App Manager", res.message, parent=self)
+            return
+        if not res.behind:
+            self._self_busy("")
+            return self._notify(f"{self.SELF_NAME}: {res.message}", "ok")
+        if not messagebox.askyesno("Update App Manager?", f"{res.message}.\n\nThe panel will update and "
+                                   "restart. Your apps keep running.", parent=self):
+            return self._self_busy("")
+        self._self_busy("apply")
+        self._notify("App Manager: updating…")
+        root, cfg, head = self.root_path, self._self_config(), res.head
+
+        def work() -> None:
+            try:
+                out = git_update.apply(root, cfg, expected_head=head)
+            except Exception as e:
+                out = git_update.ApplyResult(False, f"Update failed: {e}")
+            self._ui_queue.put(("self_applied", out))
+        self._in_background(work)
+
+    def _on_self_applied(self, res: "git_update.ApplyResult") -> None:
+        self._self_busy("")
+        if not res.ok:
+            msg = f"{self.SELF_NAME}: update refused — {res.message}"
+            self.pm.emit(self.SELF_NAME, "error", msg)
+            messagebox.showwarning("Update of App Manager", msg, parent=self)
+            return
+        msg = f"{self.SELF_NAME}: {res.message}" + "".join(f"; {n}" for n in res.notes)
+        self.pm.emit(self.SELF_NAME, "updated" if res.pip_ok else "error", msg)
+        self.bridge.record(self.pm.tick())  # get the event into the log before restarting
+        if not res.pip_ok:
+            messagebox.showwarning("Update of App Manager", msg + "\n\nRestart the panel by hand "
+                                          "after fixing this.", parent=self)
+            return
+        self._restart_panel()
+
+    def _restart_panel(self) -> None:
+        """Start a fresh panel (it waits for this one to exit), then quit and leave the apps running."""
+        cmd = [sys.executable, str(self.root_path / "run_ui.py"), "--wait-pid", str(os.getpid())]
+        if self.state() == "withdrawn":
+            cmd.append("--minimized")
+        kwargs: dict = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = (subprocess.DETACHED_PROCESS  # type: ignore[attr-defined]
+                                       | subprocess.CREATE_NEW_PROCESS_GROUP)  # type: ignore[attr-defined]
+        else:
+            kwargs["start_new_session"] = True
+        try:
+            subprocess.Popen(cmd, cwd=str(self.root_path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, close_fds=True, **kwargs)
+        except OSError as e:
+            messagebox.showwarning("Update of App Manager", f"Updated, but could not restart the panel: "
+                                          f"{e}\n\nClose and open it again.", parent=self)
+            return
+        self._quitting = True
+        self._write_ui_settings()
+        self.bridge.write_state(self._bridge_snapshot(), closed=True)
+        self.tray.stop()
+        self.destroy()
 
     def _start_all(self) -> None:
         started = 0
@@ -663,7 +874,8 @@ class ControlPanel(ctk.CTk):
         spec = BotSpec(name=name, working_dir=Path(wdir).as_posix(), entry=Path(entry).as_posix(),
                        auto_start=bool(self.s_auto.get()), restart_policy=self.s_policy.get(),
                        restart_limit=limit, restart_backoff_sec=backoff, python=self.s_python.get().strip(),
-                       watchdog_sec=watchdog, log_max_mb=log_mb, log_backups=keep)
+                       watchdog_sec=watchdog, log_max_mb=log_mb, log_backups=keep,
+                       update=self.bots[name].update)
         specs = dict(self.bots)
         specs[name] = spec
         self._save_registry(specs)
@@ -895,8 +1107,24 @@ class ControlPanel(ctk.CTk):
         self._set_button(self.b_start, state in ("stopped", "crashed"), ("#16a34a", "#15803d"), "#ffffff")
         self._set_button(self.b_stop, state in ("running", "restarting", "stopping"), ("#dc2626", "#b91c1c"),
                          "#ffffff")
-        self._set_button(self.b_restart, state not in ("missing", "stopping"), (T.NEUTRAL_BTN, T.NEUTRAL_BTN_HOVER),
-                         T.TEXT)
+        updating = bool(self._git.get(name, {}).get("busy"))
+        if updating:
+            self._set_button(self.b_start, False, (), None)
+            self._set_button(self.b_stop, False, (), None)
+        self._set_button(self.b_restart, state not in ("missing", "stopping") and not updating,
+                         (T.NEUTRAL_BTN, T.NEUTRAL_BTN_HOVER), T.TEXT)
+        if spec.update.git:
+            g = self._git.get(name, {})
+            res = g.get("result")
+            label = {"check": "Checking…", "apply": "Updating…"}.get(g.get("busy") or "", "")
+            if not label:
+                label = f"⬆  Update ({res.behind})" if res is not None and res.ok and res.behind else "⬆  Update"
+            self.b_update.configure(text=label)
+            self._set_button(self.b_update, not updating and state != "stopping",
+                             (T.NEUTRAL_BTN, T.NEUTRAL_BTN_HOVER), T.TEXT)
+            self.b_update.grid()
+        else:
+            self.b_update.grid_remove()
 
         usage = self.pm.usage(name)
         code = st.get("last_exit_code")
@@ -920,7 +1148,8 @@ class ControlPanel(ctk.CTk):
         self._refresh_detail()
 
     def _handle_event(self, event: Event) -> None:
-        level = "error" if event.is_problem else ("ok" if event.kind in ("started", "adopted") else "info")
+        level = "error" if event.is_problem else ("ok" if event.kind in ("started", "adopted", "updated") else
+                                                  "warn" if event.kind == "update_available" else "info")
         self._notify(event.message, level)
         if event.kind in ("crashed", "gave_up", "stuck", "killed"):
             self.alerter.alert(event.bot, event.message, urgent=event.kind == "gave_up")
@@ -932,6 +1161,7 @@ class ControlPanel(ctk.CTk):
             for event in events:
                 self._handle_event(event)
             self._handle_bridge_requests()
+            self._auto_check_updates()
             if self.bridge.due():
                 self.bridge.write_state(self._bridge_snapshot(), force=True)
             self._refresh_all()
@@ -941,6 +1171,8 @@ class ControlPanel(ctk.CTk):
 
     # ---- requests from other programs (Inferni MCP), see manager/bridge.py ----
     def _bridge_action(self, action: str, name: str) -> Tuple[bool, str]:
+        if self._git.get(name, {}).get("busy") == "apply":
+            return False, "An update is in progress"
         ok, msg = getattr(self.pm, action)(name)
         self._notify(f"{name}: {msg} (requested by another program)", "ok" if ok else "error")
         return ok, msg
@@ -962,6 +1194,14 @@ class ControlPanel(ctk.CTk):
                 item = self._ui_queue.get_nowait()
                 if item[0] == "notify":
                     self._notify(item[1], item[2])
+                elif item[0] == "git_checked":
+                    self._on_update_checked(*item[1:])
+                elif item[0] == "git_applied":
+                    self._on_update_applied(*item[1:])
+                elif item[0] == "self_checked":
+                    self._on_self_checked(item[1])
+                elif item[0] == "self_applied":
+                    self._on_self_applied(item[1])
         except queue.Empty:
             pass
         if self.tray.icon is not None:

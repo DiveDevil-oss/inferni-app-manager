@@ -2,6 +2,7 @@
 
     python run_ui.py              open the panel
     python run_ui.py --minimized  start hidden in the tray (used by "Start with Windows")
+    python run_ui.py --wait-pid N wait for process N to exit first (restart after a self-update)
 """
 import hashlib
 import os
@@ -72,7 +73,21 @@ def _show_error(title: str, text: str) -> None:
         pass
 
 
+def _wait_for_old_panel() -> None:
+    """After a self-update the old panel starts us, then quits; wait until it's gone."""
+    if "--wait-pid" not in sys.argv:
+        return
+    try:
+        pid = int(sys.argv[sys.argv.index("--wait-pid") + 1])
+        import psutil
+        psutil.Process(pid).wait(timeout=30)
+    except Exception:  # bad pid, already gone, no psutil, timeout: just carry on
+        import time
+        time.sleep(2)
+
+
 def main() -> None:
+    _wait_for_old_panel()
     if _already_running():
         try:
             SHOW_REQUEST_FILE.write_text("show", encoding="utf-8")

@@ -67,6 +67,8 @@ bots running 24/7, and supervising any long-running Python script or worker with
 | **Tray** | Close to tray, Start/Stop all from the tray menu, and *Start with Windows* |
 | **Templates** | *Add bot → New from template*: a basic bot or a Discord bot, ready to run |
 | **Single instance** | Opening the panel a second time brings the existing window to the front |
+| **Git updates** | **Update** button for apps that are git clones: fetch, fast-forward pull, reinstall requirements, restart. Refuses on local changes. Optional periodic check |
+| **Self-update** | **Update App Manager** pulls the panel's own repo and restarts it; your apps keep running |
 
 Keyboard shortcuts: `Ctrl+N` add bot · `Ctrl+F` filter log · `F5` reload `bots.json`
 
@@ -190,6 +192,17 @@ local paths; `bots.example.json` is the committed starting point.
 Everything can be edited in the Settings tab. Every field is described in
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
+### Updating apps from git
+
+If an app's folder is a git clone, add `"update": {"git": true, "branch": "main"}` to it. The app
+gets an **Update** button: push from your main PC, press Update on the other PC, done. It only
+fast-forwards and refuses (changing nothing) if the folder has local changes. Add
+`"auto_check_min": 15` to check every 15 minutes. Details:
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md#git-updates).
+
+**Update App Manager** (sidebar) does the same for the panel itself when it runs from a git clone,
+then restarts the panel. Running apps are left running.
+
 ## Secrets and `.env` files
 
 Each bot can have a `.env` file in its folder (`KEY=VALUE` per line). The panel passes those values
@@ -256,6 +269,7 @@ rotation, the watchdog and re-attaching. They take about 25 seconds.
 | `bots/` | Demo bots (and bots created from templates) |
 | `manager/process_manager.py` | Starts, stops and supervises bots |
 | `manager/envfile.py` | `.env` parsing and masking |
+| `manager/git_update.py` | Safe git updates (fetch, fast-forward pull, requirements) |
 | `sdk/inferni_sdk.py` | Helper module for your bots |
 | `templates/` | Bot templates used by *Add bot* |
 | `ui/control_panel.py` | Main window |
