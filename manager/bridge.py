@@ -33,6 +33,11 @@ ACTIONS = ("start", "stop", "restart")
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
+def _now_ms() -> float:
+    """Current time in seconds, cut (not rounded) to milliseconds so it is never in the future."""
+    return time.time_ns() // 1_000_000 / 1000
+
+
 def _write_json_atomic(path: Path, data: dict) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -62,7 +67,7 @@ class PanelBridge:
     def record(self, events: Iterable[object]) -> None:
         """Remember events from ProcessManager.tick() (objects with bot, kind, message)."""
         for ev in events:
-            self.events.append({"ts": round(time.time(), 3), "bot": getattr(ev, "bot", ""),
+            self.events.append({"ts": _now_ms(), "bot": getattr(ev, "bot", ""),
                                 "kind": getattr(ev, "kind", ""), "message": getattr(ev, "message", "")})
 
     def due(self) -> bool:
@@ -136,7 +141,7 @@ class PanelBridge:
         try:
             self.response_dir.mkdir(exist_ok=True)
             _write_json_atomic(self.response_dir / f"{req_id}.json",
-                               {"ok": bool(ok), "message": str(message), "ts": round(time.time(), 3)})
+                               {"ok": bool(ok), "message": str(message), "ts": _now_ms()})
         except OSError:
             pass
         self._clean_old_responses()
