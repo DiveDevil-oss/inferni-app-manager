@@ -1,15 +1,20 @@
 """A small web page on this PC to see and control the apps (and AMP instances, see manager/amp.py).
 
-Off until ``setup_web_panel.py`` has written ``.web_panel.json`` with a port and a password hash.
+Off until ``.web_panel.json`` holds a port and a password hash. App Manager's own Open web page button
+writes it with a random password nobody knows, and signs the browser in with a link that works once;
+``setup_web_panel.py`` sets a password you choose.
 It listens on 127.0.0.1 only. The web threads never touch the window or the processes: they read
 the state file of manager/bridge.py and drop requests there, exactly like Inferni MCP does.
 """
 from __future__ import annotations
 
+import getpass
 import hashlib
 import hmac
 import json
+import os
 import secrets
+import subprocess
 import threading
 import time
 import uuid
@@ -31,6 +36,8 @@ HOST = "127.0.0.1"
 DEFAULT_PORT = 8795
 COOKIE = "inferni_panel"
 SESSION_S = 12 * 3600
+LINK_S = 60.0
+SESSION_COOKIE = f"{COOKIE}={{}}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_S}"
 MAX_BODY = 4096
 MAX_FAILS = 5
 LOCK_S = 60.0
@@ -44,6 +51,24 @@ def hash_password(password: str, salt: Optional[str] = None) -> Dict[str, str]:
     salt = salt or secrets.token_hex(16)
     digest = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1)
     return {"salt": salt, "hash": digest.hex()}
+
+
+def save_private(path: Path, data: dict) -> None:
+    """Write a file only this Windows user and the system can read."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("", encoding="utf-8")
+    if os.name == "nt":
+        user = f"{os.environ.get('USERDOMAIN', '.')}\\{getpass.getuser()}"
+        done = subprocess.run(["icacls", str(tmp), "/inheritance:r", "/grant:r", f"{user}:F", "*S-1-5-18:F"],
+                              capture_output=True,
+                              creationflags=subprocess.CREATE_NO_WINDOW)
+        if done.returncode:
+            tmp.unlink()
+            raise OSError(f"Could not protect {path.name}")
+    else:
+        tmp.chmod(0o600)
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(path)
 
 
 def mask(text: str, values: Iterable[str]) -> str:
@@ -63,6 +88,7 @@ class WebPanel:
         self._server: Optional[ThreadingHTTPServer] = None
         self._tried: Optional[int] = None
         self._sessions: Dict[str, Tuple[float, str]] = {}  # token -> (ends, salt of the password used)
+        self._links: Dict[str, float] = {}  # one-time key -> ends
         self._fails: List[float] = []
         self._lock = threading.Lock()
 
@@ -122,10 +148,36 @@ class WebPanel:
                 self._fails.append(now)
                 return None, "Wrong password"
             self._fails.clear()
-            self._sessions = {t: s for t, s in self._sessions.items() if s[0] > now}
-            token = secrets.token_urlsafe(32)
-            self._sessions[token] = (now + SESSION_S, saved["salt"])
-            return token, "Signed in"
+            return self._new_session(now, saved["salt"]), "Signed in"
+
+    def _new_session(self, now: float, salt: str) -> str:
+        """Call with the lock held."""
+        self._sessions = {t: s for t, s in self._sessions.items() if s[0] > now}
+        token = secrets.token_urlsafe(32)
+        self._sessions[token] = (now + SESSION_S, salt)
+        return token
+
+    def open_link(self) -> str:
+        """For App Manager's own window: an address that signs the browser in once, within a minute."""
+        if not self.config_path.exists():
+            save_private(self.config_path, {"port": DEFAULT_PORT, "password": hash_password(secrets.token_urlsafe(32))})
+        if self._server is None:
+            self._tried = None  # the port may be free by now
+            started = self.ensure()
+            if started and not started[0]:
+                raise OSError(started[1])
+        key, now = secrets.token_urlsafe(32), time.time()
+        with self._lock:
+            self._links = {k: ends for k, ends in self._links.items() if ends > now}
+            self._links[key] = now + LINK_S
+        return f"http://{HOST}:{self.port}/open?key={key}"
+
+    def use_link(self, key: str) -> Optional[str]:
+        config, now = self.config(), time.time()
+        with self._lock:
+            if config is None or self._links.pop(key, 0.0) < now:
+                return None
+            return self._new_session(now, config["password"]["salt"])
 
     def signed_in(self, token: str) -> bool:
         config = self.config()
@@ -277,6 +329,16 @@ class _Handler(BaseHTTPRequestHandler):
         if url.path in pages:
             text, kind = pages[url.path]
             return self._send(200, text.encode("utf-8"), f"{kind}; charset=utf-8")
+        if url.path == "/open":
+            new = panel.use_link(parse_qs(url.query).get("key", [""])[0])
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            if new:
+                self.send_header("Set-Cookie", SESSION_COOKIE.format(new))
+            return self.end_headers()
         if not panel.signed_in(self._token()):
             return self._json({"error": "Sign in first"}, 401)
         if url.path == "/api/apps":
@@ -308,8 +370,7 @@ class _Handler(BaseHTTPRequestHandler):
             panel.note(f"login: {message}")
             if new is None:
                 return self._json({"error": message}, 403)
-            return self._json({"ok": True}, cookie=f"{COOKIE}={new}; Path=/; HttpOnly; SameSite=Strict; "
-                                                   f"Max-Age={SESSION_S}")
+            return self._json({"ok": True}, cookie=SESSION_COOKIE.format(new))
         if not panel.signed_in(token):
             return self._json({"error": "Sign in first"}, 401)
         if self.path == "/api/logout":

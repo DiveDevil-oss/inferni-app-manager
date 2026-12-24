@@ -6,6 +6,7 @@ HTML = """<!doctype html>
 <title>Inferni App Manager</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="data:,"></head>
 <body>
 <form id="login" hidden><h1>Inferni App Manager</h1>
+<p>No password? Press <b>Open web page</b> in App Manager.</p>
 <label for="password">Password</label>
 <input id="password" type="password" autocomplete="current-password" required>
 <button class="main">Sign in</button><p id="login-error" role="alert"></p></form>

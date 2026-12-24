@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 from tkinter import messagebox
 from typing import Dict, List, Optional, Tuple
@@ -176,11 +177,14 @@ class ControlPanel(ctk.CTk):
         ctk.CTkButton(actions, text="Preferences", height=32, fg_color=T.NEUTRAL_BTN, text_color=T.TEXT,
                       hover_color=T.NEUTRAL_BTN_HOVER, command=self._open_prefs).grid(
             row=2, column=0, columnspan=2, sticky="we", pady=(8, 0))
+        ctk.CTkButton(actions, text="Open web page", height=32, fg_color=T.NEUTRAL_BTN, text_color=T.TEXT,
+                      hover_color=T.NEUTRAL_BTN_HOVER, command=self._open_web_page).grid(
+            row=3, column=0, columnspan=2, sticky="we", pady=(8, 0))
         self.b_self_update = ctk.CTkButton(actions, text="⬆  Update App Manager", height=32,
                                            fg_color=T.NEUTRAL_BTN, text_color=T.TEXT,
                                            hover_color=T.NEUTRAL_BTN_HOVER, command=self._self_update)
         if self._can_self_update():
-            self.b_self_update.grid(row=3, column=0, columnspan=2, sticky="we", pady=(8, 0))
+            self.b_self_update.grid(row=4, column=0, columnspan=2, sticky="we", pady=(8, 0))
 
         self.appearance = ctk.CTkSegmentedButton(
             side, values=["Dark", "Light", "System"], height=28, command=self._set_appearance,
@@ -675,6 +679,13 @@ class ControlPanel(ctk.CTk):
         self.b_self_update.configure(state="disabled" if busy else "normal",
                                      text={"check": "Checking…", "apply": "Updating…"}.get(
                                          busy, "⬆  Update App Manager"))
+
+    def _open_web_page(self) -> None:
+        """No password needed: whoever sits at this window can already control every app."""
+        try:
+            webbrowser.open(self.web.open_link())
+        except OSError as e:
+            messagebox.showwarning("Can't open the web page", str(e), parent=self)
 
     def _self_update(self) -> None:
         self._self_busy("check")
