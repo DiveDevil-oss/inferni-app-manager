@@ -4,6 +4,9 @@
 
 - Bot tokens and API keys belong in each bot's `.env` file, which git ignores. Never put them in
   `bots.json`, code, or issues.
+- The web panel is off until you set a password. It listens on 127.0.0.1 only; don't forward its port to the
+  internet. `.web_panel.json` holds a password hash and `.amp_login.json` the AMP login in plain text. Git
+  ignores both, and `setup_web_panel.py` makes them readable by your Windows user only.
 - The Discord alert webhook URL is stored in `.ui_settings.json`, which git also ignores. Anyone with
   that URL can post to your channel.
 - If a secret was ever committed or shared, **revoke it** at the provider (for Discord: Developer

@@ -32,6 +32,7 @@ bots running 24/7, and supervising any long-running Python script or worker with
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Running the panel](#running-the-panel)
+- [Web panel](#web-panel)
 - [Adding bots](#adding-bots)
 - [Writing a bot with the SDK](#writing-a-bot-with-the-sdk)
 - [Configuration (`bots.json`)](#configuration-botsjson)
@@ -110,6 +111,20 @@ python run_ui.py
 On first run the panel creates `bots.json` from `bots.example.json`, which contains two demo bots
 (`demo_bot` and `demo_rag_bot`) so you can try it straight away. If the panel ever fails to open,
 the error is saved to `ui_crash.log`.
+
+## Web panel
+
+A page in your browser with the same start, stop, restart and log. It is off until you set a password:
+
+```
+.venv\Scripts\python.exe setup_web_panel.py
+```
+
+Then open <http://127.0.0.1:8795> while App Manager is running. It answers on this PC only.
+
+The set-up can also add an [AMP](https://cubecoders.com/AMP) panel. All instances its user may see are
+shown; only the ones you name can be controlled. Use an AMP user with as few rights as possible. AMP logs
+are not shown yet.
 
 ## Adding bots
 

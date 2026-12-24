@@ -15,8 +15,9 @@ from typing import Dict, List, Optional, Tuple
 import customtkinter as ctk
 
 from manager.bridge import PanelBridge, app_snapshot
+from manager.web_panel import WebPanel
 from manager import git_update
-from manager.envfile import invalid_lines, mask_env
+from manager.envfile import invalid_lines, load_env_file, mask_env
 from manager.process_manager import (
     ENV_FILE,
     LOG_FILE,
@@ -84,6 +85,7 @@ class ControlPanel(ctk.CTk):
 
         self.pm = ProcessManager(project_root)
         self.bridge = PanelBridge(project_root)  # lets Inferni MCP see and control the panel
+        self.web = WebPanel(project_root, self._secrets_of)  # off until setup_web_panel.py was run
         self.bots: Dict[str, BotSpec] = {}
         self.cards: Dict[str, BotCard] = {}
         self.selected: Optional[str] = None
@@ -1162,6 +1164,9 @@ class ControlPanel(ctk.CTk):
                 self._handle_event(event)
             self._handle_bridge_requests()
             self._auto_check_updates()
+            web = self.web.ensure()
+            if web:
+                self._notify(web[1], "ok" if web[0] else "error")
             if self.bridge.due():
                 self.bridge.write_state(self._bridge_snapshot(), force=True)
             self._refresh_all()
@@ -1180,6 +1185,11 @@ class ControlPanel(ctk.CTk):
     def _handle_bridge_requests(self) -> None:
         if self.bridge.handle_requests(self._bridge_action, self.bots):
             self.bridge.write_state(self._bridge_snapshot(), force=True)
+
+    def _secrets_of(self, name: str) -> List[str]:
+        """The values of an app's .env, so the web panel can hide them in its log."""
+        spec = self.bots.get(name)
+        return list(load_env_file(self.pm.bot_dir(spec) / ENV_FILE).values()) if spec else []
 
     def _bridge_snapshot(self) -> Dict[str, dict]:
         apps = {}

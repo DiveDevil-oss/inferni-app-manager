@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+A web panel on this PC, which can also show and control AMP.
+
+- `python setup_web_panel.py` sets a password; the panel then opens at `http://127.0.0.1:8795`. Off until then
+- Start, stop, restart, live log and recent events for every app. Values from an app's `.env` are hidden
+  in its log
+- Optional: the instances of an AMP panel on the same page. View only, except the ones you name
+- Listens on this PC only, checks the address and origin of every request, slows down password guessing
+  and writes each action to `.web_actions.log`
+
 ## 1.3.0 (unreleased)
 
 Update apps from git.

@@ -55,3 +55,8 @@ InferniAppManager.exe
 .panel_state.json.tmp
 .requests/
 .responses/
+
+# Web panel password and AMP login (manager/web_panel.py, manager/amp.py)
+.web_panel.json
+.amp_login.json
+.web_actions.log*
