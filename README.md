@@ -114,16 +114,15 @@ the error is saved to `ui_crash.log`.
 
 ## Web panel
 
-A page in your browser with the same start, stop, restart and log. Press **Open web page** in the sidebar:
-it switches the page on and signs you in, no password needed. It answers on this PC only.
-
-To sign in at <http://127.0.0.1:8795> yourself, set a password:
+A page in your browser with the same start, stop, restart and log. It is off until you set a password:
 
 ```
 .venv\Scripts\python.exe setup_web_panel.py
 ```
 
-That set-up can also add an [AMP](https://cubecoders.com/AMP) panel. All instances its user may see are
+Then open <http://127.0.0.1:8795> while App Manager is running. It answers on this PC only.
+
+The set-up can also add an [AMP](https://cubecoders.com/AMP) panel. All instances its user may see are
 shown; only the ones you name can be controlled. Use an AMP user with as few rights as possible. AMP logs
 are not shown yet.
 

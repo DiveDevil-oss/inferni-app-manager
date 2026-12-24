@@ -73,31 +73,6 @@ def test_needs_login(web):
     assert c("/api/action", {"kind": "app", "action": "stop", "name": "demo"})[0] == 401
 
 
-def test_open_link_works_once(web):
-    path = web.open_link().split(str(web.port), 1)[1]
-    c = Client(web.port)
-    assert c("/open?key=wrong")[0] == 200 and c("/api/apps")[0] == 401
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-    opener.open(c.base + path, timeout=30).read()
-    assert opener.open(c.base + "/api/apps", timeout=30).status == 200
-    c(path)
-    assert c("/api/apps")[0] == 401
-
-
-def test_old_open_link_is_refused(web, monkeypatch):
-    monkeypatch.setattr("manager.web_panel.LINK_S", -1)
-    assert web.use_link(web.open_link().split("key=")[1]) is None
-
-
-def test_open_link_switches_the_panel_on(tmp_path, monkeypatch):
-    monkeypatch.setattr("manager.web_panel.DEFAULT_PORT", 0)
-    panel = WebPanel(tmp_path)
-    try:
-        assert panel.use_link(panel.open_link().split("key=")[1])
-    finally:
-        panel.stop()
-
-
 def test_wrong_passwords_lock(web):
     c = Client(web.port)
     for _ in range(5):

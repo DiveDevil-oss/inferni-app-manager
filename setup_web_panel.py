@@ -1,19 +1,34 @@
-"""Sets up the web panel: its password and, if you use AMP, the AMP login. Run it again to change them.
-
-Only the AMP login: setup_web_panel.py --amp http://127.0.0.1:8080 --control "Server01,Server02"
-"""
+"""Sets up the web panel: its password and, if you use AMP, the AMP login. Run it again to change them."""
 from __future__ import annotations
 
-import argparse
 import getpass
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 from manager.amp import LOGIN_FILE, api_url
-from manager.web_panel import CONFIG_FILE, DEFAULT_PORT, HOST, MIN_PASSWORD, hash_password, save_private
+from manager.web_panel import CONFIG_FILE, DEFAULT_PORT, HOST, MIN_PASSWORD, hash_password
 
 ROOT = Path(__file__).resolve().parent
+
+
+def save_private(path: Path, data: dict) -> None:
+    """Write a file only this Windows user and the system can read."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("", encoding="utf-8")
+    if os.name == "nt":
+        user = f"{os.environ.get('USERDOMAIN', '.')}\\{getpass.getuser()}"
+        done = subprocess.run(["icacls", str(tmp), "/inheritance:r", "/grant:r", f"{user}:F", "*S-1-5-18:F"],
+                              capture_output=True)
+        if done.returncode:
+            tmp.unlink()
+            raise OSError(f"Could not protect {path.name}")
+    else:
+        tmp.chmod(0o600)
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(path)
 
 
 def ask_password() -> str:
@@ -27,26 +42,7 @@ def ask_password() -> str:
             return first
 
 
-def save_amp(url: str, names: str) -> None:
-    user = input("AMP user: ").strip()
-    password = getpass.getpass("AMP password: ")
-    save_private(ROOT / LOGIN_FILE, {"url": url, "user": user, "password": password,
-                                     "control": [n.strip() for n in names.split(",") if n.strip()]})
-    print("Saved.")
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sets up the web panel")
-    parser.add_argument("--amp", metavar="ADDRESS", help="only set the AMP login, for this address")
-    parser.add_argument("--control", default="", help="with --amp: instance names to control, with commas")
-    args = parser.parse_args()
-    if args.amp:
-        try:
-            api_url(args.amp)
-        except ValueError as e:
-            parser.error(str(e))
-        save_amp(args.amp, args.control)
-        return 0
     config = ROOT / CONFIG_FILE
     port = DEFAULT_PORT
     try:
@@ -65,7 +61,12 @@ def main() -> int:
                 break
             except ValueError as e:
                 print(e)
-        save_amp(url, input("Instance names you want to control, with commas (empty = view only): "))
+        user = input("AMP user: ").strip()
+        password = getpass.getpass("AMP password: ")
+        names = input("Instance names you want to control, with commas (empty = view only): ")
+        save_private(ROOT / LOGIN_FILE, {"url": url, "user": user, "password": password,
+                                         "control": [n.strip() for n in names.split(",") if n.strip()]})
+        print("Saved.")
     print(f"With App Manager open, go to http://{HOST}:{port}")
     return 0
 

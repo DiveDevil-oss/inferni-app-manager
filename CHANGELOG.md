@@ -1,9 +1,5 @@
 # Changelog
 
-## 1.4.1 (unreleased)
-
-- **Open web page** button: switches the web panel on and signs the browser in, no password needed
-
 ## 1.4.0 (unreleased)
 
 A web panel on this PC, which can also show and control AMP.
