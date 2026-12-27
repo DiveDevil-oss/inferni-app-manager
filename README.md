@@ -1,5 +1,7 @@
 # Inferni App Manager
 
+Version: 1.4.0 (not released yet)
+
 **Self-host and supervise your apps, Discord bots and Python scripts on Windows from one desktop control panel.**
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Inferni-5865F2?logo=discord&logoColor=white)](https://discord.gg/WW8snzSW68)
